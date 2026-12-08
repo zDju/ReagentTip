@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: ReagentTip
 ## Notes: Recipe info in item tooltips: which recipes of your professions use a material, and what a crafted item is made from. Recipe data from OneForAll. Type /rtip
-## Version: 0.1.0
+## Version: 0.2.0
 ## Author: zDju
 ## X-License: MIT
 ## X-Website: https://github.com/zDju/ReagentTip

@@ -2,8 +2,8 @@
 --   hover a material     -> which recipes of your professions use it: skill to learn (coloured for your
 --                           skill), a check mark when you know it, the other materials and how many you need
 --   hover a crafted item -> what it is made from
--- Short by default (5 recipes per profession, 10 lines, no grey recipes). Hold Shift for the full list and
--- for the professions you do not have.
+-- Short by default (5 recipes per profession, 10 lines; grey recipes only when there is room). Hold Shift for the
+-- full list and for the professions you do not have.
 --
 -- Recipe data: OneForAll's public API (OneForAll_API.GetProfessions / GetRecipes, see OneForAll's API.md),
 -- read at run time and never copied into this addon, so it is as new as the installed OneForAll.
@@ -36,7 +36,7 @@ local FILLER = {
   [2320] = true, [2321] = true, [4291] = true, [8343] = true, [14341] = true,
 }
 
-local DEFAULTS = { enabled = true, shiftOnly = false, allProfs = false, showGrey = false, others = true, partners = true }
+local DEFAULTS = { enabled = true, shiftOnly = false, allProfs = false, others = true, partners = true }
 
 local db, chardb -- ReagentTipDB (account), ReagentTipCharDB (character)
 
@@ -233,14 +233,16 @@ local function label(r)
   return (string.gsub(r.name, "^Enchant ", "")) -- "Bracer - Minor Health": shorter, still clear
 end
 
-local function addMadeFrom(tt, id)
+-- "Crafted with Alchemy 260 (check), makes 2" and the reagents below
+local function addMadeFrom(tt, id, expand)
   local r = madeBy[id]
   if not r then return false end
   local mine = profs()
   local skill = mine[r.profession]
-  if skill == nil and not (db.allProfs or IsShiftKeyDown()) then return false end
+  if skill == nil and not (db.allProfs or expand) then return false end
   local col = difficulty(r, skill)
-  local head = (PROF_COLOR[r.profession] or WHITE) .. r.profession .. "|r " .. col .. (r.learnedAt or "?") .. "|r"
+  local head = GREY .. "Crafted with|r " .. (PROF_COLOR[r.profession] or WHITE) .. r.profession .. "|r "
+    .. col .. (r.learnedAt or "?") .. "|r"
   if skill and isKnown(r, skill) then head = head .. " " .. CHECK end
   if r.count and r.count > 1 then head = head .. GREY .. ", makes " .. r.count .. "|r" end
   local parts = {}
@@ -250,22 +252,19 @@ local function addMadeFrom(tt, id)
   end
   tt:AddLine(" ")
   tt:AddLine(head)
-  tt:AddLine("  " .. table.concat(parts, ", "), 0.85, 0.85, 0.85, true)
+  tt:AddLine("  Reagents: " .. table.concat(parts, ", "), 0.85, 0.85, 0.85, true)
   return true
 end
 
--- the recipes to show of one profession: grey ones only with showGrey or Shift; when there are more than
--- fit, grey ones go first. Returns the list and how many are left out.
-local function visible(list, skill, limit, expand)
+-- the recipes to show of one profession: all of them when they fit; when there are more, grey ones are left out
+-- first (the lowest first). Returns the list and how many are left out.
+local function visible(list, skill, limit)
   local out = {}
-  for _, r in ipairs(list) do
-    local _, grey = difficulty(r, skill)
-    if expand or db.showGrey or not grey then out[#out + 1] = r end
-  end
-  while #out > limit do
-    local _, grey = difficulty(out[1], skill)
-    if not grey then break end
-    table.remove(out, 1)
+  for _, r in ipairs(list) do out[#out + 1] = r end
+  local i = 1
+  while #out > limit and i <= #out do
+    local _, grey = difficulty(out[i], skill)
+    if grey then table.remove(out, i) else i = i + 1 end
   end
   local shown = {}
   for i = 1, math.min(limit, #out) do shown[i] = out[i] end
@@ -287,14 +286,12 @@ local function addUsedIn(tt, id, expand, spacer)
       others[p] = (others[p] or 0) + 1
     end
   end
-  local otherText
+  local otherNames = {} -- professions you do not have: "Tailoring 2"
   if db.others then
-    local names = {}
-    for p, n in pairs(others) do names[#names + 1] = p .. " " .. n end
-    table.sort(names)
-    if #names > 0 then otherText = GREY .. "  Also: " .. table.concat(names, ", ") .. " (hold Shift)|r" end
+    for p, n in pairs(others) do otherNames[#otherNames + 1] = p .. " " .. n end
+    table.sort(otherNames)
   end
-  if #order == 0 and not otherText then return false end
+  if #order == 0 and #otherNames == 0 then return false end
   -- your professions first, then by name
   table.sort(order, function(a, b)
     local ha, hb = mine[a] ~= nil and 1 or 0, mine[b] ~= nil and 1 or 0
@@ -303,20 +300,16 @@ local function addUsedIn(tt, id, expand, spacer)
   end)
   if spacer then tt:AddLine(" ") end
   local budget = expand and TOTAL_SHIFT or TOTAL
+  local rest = {} -- professions without lines of their own: no room left, then the ones you do not have
   for i, p in ipairs(order) do
     if budget <= 1 then
-      -- no room left: name the professions that did not fit
-      local rest = {}
       for j = i, #order do rest[#rest + 1] = order[j] .. " " .. #byProf[order[j]] end
-      tt:AddLine(GREY .. "  Also: " .. table.concat(rest, ", ") .. (expand and "" or " (hold Shift)") .. "|r")
       break
     end
     local skill = mine[p]
     local recipes = byProf[p]
-    local shown, hidden = visible(recipes, skill, math.min(expand and PER_PROF_SHIFT or PER_PROF, budget - 1), expand)
+    local shown, hidden = visible(recipes, skill, math.min(expand and PER_PROF_SHIFT or PER_PROF, budget - 1))
     local head = (PROF_COLOR[p] or WHITE) .. p .. "|r" .. GREY .. " - " .. #recipes .. (#recipes == 1 and " recipe" or " recipes")
-    if skill then head = head .. ", you " .. skill end
-    if #shown == 0 then head = head .. ", all grey" end
     tt:AddLine(head .. "|r")
     budget = budget - 1
     for _, r in ipairs(shown) do
@@ -332,7 +325,12 @@ local function addUsedIn(tt, id, expand, spacer)
       budget = budget - 1
     end
   end
-  if otherText then tt:AddLine(otherText) end
+  for _, n in ipairs(otherNames) do rest[#rest + 1] = n end
+  if #rest > 0 then
+    -- one line; "Also" only when there are recipes above it
+    local text = #order > 0 and "  Also: " or "Recipes: "
+    tt:AddLine(GREY .. text .. table.concat(rest, ", ") .. (expand and "" or " (hold Shift)") .. "|r")
+  end
   return true
 end
 
@@ -342,7 +340,7 @@ local function addLines(tt, id)
   if not usedIn[id] and not madeBy[id] then return false end
   local shift = IsShiftKeyDown and IsShiftKeyDown() and true or false
   if db.shiftOnly and not shift then return false end
-  local a = addMadeFrom(tt, id)
+  local a = addMadeFrom(tt, id, shift)
   local b = addUsedIn(tt, id, shift, not a)
   return a or b
 end
@@ -393,8 +391,7 @@ end
 local SWITCHES = {
   shift = { "shiftOnly", "only while holding Shift" },
   all = { "allProfs", "all professions without Shift" },
-  grey = { "showGrey", "grey recipes without Shift" },
-  others = { "others", "\"Also: <other professions>\" line" },
+  others = { "others", "line with the professions you do not have" },
   partners = { "partners", "\"+ other material\" hint" },
 }
 
@@ -429,7 +426,7 @@ local function slash(input)
     status()
   else
     msg("/rtip on | off, /rtip status, and switches: /rtip shift (" .. SWITCHES.shift[2] .. "), /rtip all ("
-      .. SWITCHES.all[2] .. "), /rtip grey (" .. SWITCHES.grey[2] .. "), /rtip others, /rtip partners")
+      .. SWITCHES.all[2] .. "), /rtip others, /rtip partners")
     status()
   end
 end
@@ -447,6 +444,7 @@ frame:SetScript("OnEvent", function(_, event, a1)
     if a1 ~= ADDON then return end
     ReagentTipDB = type(ReagentTipDB) == "table" and ReagentTipDB or {}
     for k, v in pairs(DEFAULTS) do if ReagentTipDB[k] == nil then ReagentTipDB[k] = v end end
+    ReagentTipDB.showGrey = nil -- (0.1.0 switch, gone: grey recipes show whenever there is room)
     ReagentTipCharDB = type(ReagentTipCharDB) == "table" and ReagentTipCharDB or {}
     ReagentTipCharDB.known = type(ReagentTipCharDB.known) == "table" and ReagentTipCharDB.known or {}
     db, chardb = ReagentTipDB, ReagentTipCharDB

@@ -88,13 +88,14 @@ print("IDs: Sungrass " .. tostring(sungrass) .. ", Mild Spices " .. tostring(spi
   .. ", Superior Mana Potion " .. tostring(smp) .. ", Small Egg " .. tostring(egg))
 
 local l = hover("Sungrass", sungrass)
-check(#l > 0 and plain(l[2] or ""):find("^Alchemy %- %d+ recipes, you 260"), "Sungrass: Alchemy header with skill")
+check(#l > 0 and plain(l[2] or ""):find("^Alchemy %- %d+ recipes$"), "Sungrass: Alchemy header, without the character's skill")
+check(not plain(table.concat(l, "\n")):find("you %d"), "Sungrass: no \"you <skill>\" anywhere")
 check(#l <= 12, "Sungrass: short without Shift (" .. #l .. " lines)")
 
 l = hover("Mild Spices", spices)
 local txt = table.concat(l, "\n")
-check(plain(txt):find("Skywall Souffle") == nil, "Mild Spices: grey Skywall Souffle hidden at Cooking 294")
-check(plain(txt):find("Cooking"), "Mild Spices: Cooking shown")
+check(plain(txt):find("Skywall Souffle") == nil, "Mild Spices: 26 grey recipes, the lowest (Skywall Souffle) left out")
+check(plain(txt):find("Cooking %- 26 recipes\n") and select(2, plain(txt):gsub("   ||   ", "")) == 5, "Mild Spices: Cooking with 5 grey recipes")
 
 shift = true
 l = hover("Mild Spices", spices)
@@ -105,7 +106,13 @@ shift = false
 
 l = hover("Linen Cloth", linen)
 txt = plain(table.concat(l, "\n"))
-check(txt:find("Also: .*First Aid") and not txt:find("Tailoring %-"), "Linen Cloth: only an Also line (no Tailoring/First Aid)")
+check(txt:find("\nRecipes: Blacksmithing 3, Engineering 8, First Aid 2, Tailoring 1 %(hold Shift%)") and not txt:find("Also"),
+  "Linen Cloth: professions you do not have in one \"Recipes:\" line, no \"Also\" with nothing above")
+
+-- one grey recipe of your profession is shown (Cooking 294)
+l = hover("Simple Wood", itemByName("Simple Wood"))
+txt = plain(table.concat(l, "\n"))
+check(txt:find("Cooking %- 1 recipe\n%s+1 Basic Campfire Kit"), "Simple Wood: grey Basic Campfire Kit shown")
 
 -- known recipe: the window scan sets the check mark
 l = hover("Superior Mana Potion (crafted), not known", smp)
@@ -114,7 +121,8 @@ learned[smpSpell] = true
 handler(nil, "TRADE_SKILL_SHOW")
 l = hover("Superior Mana Potion (crafted)", smp)
 txt = plain(table.concat(l, "\n"))
-check(txt:find("^%s*Alchemy 260 %[v%]") or txt:find("\nAlchemy 260 %[v%]"), "Superior Mana Potion: made from, with check mark after window scan")
+check(txt:find("\nCrafted with Alchemy 260 %[v%]\n%s+Reagents: 2x Sungrass, 2x Blindweed, 1x Crystal Vial"),
+  "Superior Mana Potion: \"Crafted with\", check mark after window scan, reagents")
 
 combat = true
 check(#hover("Sungrass in combat", sungrass) == 0, "nothing in combat")
@@ -150,10 +158,19 @@ profsNow = {}
 f("ReagentTip", {})
 handler(nil, "ADDON_LOADED", "ReagentTip"); handler(nil, "PLAYER_LOGIN")
 l = hover("Sungrass, professions not there yet", sungrass)
-check(plain(table.concat(l, "\n")):find("Also: Alchemy"), "Sungrass, no professions yet: Also line")
+check(plain(table.concat(l, "\n")):find("Recipes: Alchemy"), "Sungrass, no professions yet: Recipes line")
 profsNow = savedProfs
 l = hover("Sungrass, professions there now (no skill event)", sungrass)
-check(plain(l[2] or ""):find("^Alchemy %- %d+ recipes, you 260"), "Sungrass: professions read again once they are there")
+check(plain(l[2] or ""):find("^Alchemy %- %d+ recipes$"), "Sungrass: professions read again once they are there")
+
+-- no room for one of your professions and others you do not have: still one "Also" line
+profsNow = { { "Alchemy", 260, 171 }, { "Cooking", 294, 185 }, { "First Aid", 150, 129 } }
+handler(nil, "SKILL_LINES_CHANGED")
+l = hover("Sungrass, with First Aid too", sungrass)
+txt = plain(table.concat(l, "\n"))
+check(select(2, txt:gsub("Also:", "")) == 1 and txt:find("Also: First Aid 1, Enchanting 1 %(hold Shift%)"), "Sungrass: one Also line")
+profsNow = savedProfs
+handler(nil, "SKILL_LINES_CHANGED")
 
 -- without OneForAll
 OneForAll_API = nil
