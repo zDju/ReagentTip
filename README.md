@@ -2,38 +2,26 @@
 
 A small addon for **WoW Forever** that adds recipe info to item tooltips:
 
-- **Hover a material** (e.g. Sungrass): which recipes of your professions use it, the skill needed to learn each one
+- **Hover a material** (e.g. Purple Lotus): which recipes of your professions use it, the skill needed to learn each one
   (coloured for your skill: red, orange, yellow, green, grey), a check mark on recipes you know, the other materials
-  ("+ Blindweed") and how many of this one you need.
-- **Hover a crafted item** (e.g. Superior Mana Potion): "Crafted with" the profession and skill of the recipe, a check
+  ("+ Khadgar's Whisker") and how many of this one you need.
+- **Hover a crafted item** (e.g. Greater Mana Potion): "Crafted with" the profession and skill of the recipe, a check
   mark when you know it, and the reagents.
 
 Without Shift the tooltip stays short: up to 5 recipes per profession and about 10 lines; when a profession has more
 recipes than fit, grey ones are left out first. Professions your character does not have share one grey line
-("Also: Tailoring 2, First Aid 1"; "Recipes: …" when none of your professions uses the item). Hold **Shift** for more:
-longer lists and the other professions.
+("Also: …", or "Recipes: …" when none of your professions uses the item). Hold **Shift** for more: longer lists and the
+other professions.
 
-Sungrass for a character with Alchemy 260 and Cooking 294 (text from the offline test, without colours):
+In the game (the Vendor and Auction prices come from Auctionator, not from ReagentTip):
 
-```
-Alchemy - 11 recipes
-  215 Superior Discolored Healing Potion      + Murloc Eye  1x
-  235 Invisibility Potion                     + Ghost Mushroom  1x
-  240 Elixir of Greater Agility               + Goldthorn  1x
-  245 Elixir of Greater Strength              + Gromsblood  1x
-  260 Superior Mana Potion ✓                  + Blindweed  2x
-  +6 more (hold Shift)
-Cooking - 1 recipe
-  200 Sunny Tea                               + Moonberry Juice  2x
-  Also: Enchanting 1, First Aid 1 (hold Shift)
-```
+| A material | The same, holding Shift |
+| --- | --- |
+| ![Purple Lotus: Alchemy recipes that use it](screenshots/material.png) | ![Purple Lotus with Shift: all recipes and professions](screenshots/material-shift.png) |
 
-Superior Mana Potion:
-
-```
-Crafted with Alchemy 260 ✓
-  Reagents: 2x Sungrass, 2x Blindweed, 1x Crystal Vial
-```
+| A crafted item | A material only for professions you do not have |
+| --- | --- |
+| ![Greater Mana Potion: crafted with Alchemy, and its reagents](screenshots/crafted.png) | ![Silk Cloth: the professions that use it](screenshots/other-professions.png) |
 
 ## Requirements
 
